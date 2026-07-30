@@ -1,5 +1,5 @@
 from typing import Optional
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 
 app = FastAPI(title="Task API", version="1.0")
@@ -63,3 +63,70 @@ async def create_task(request: Request):
     }
     tasks.append(new_task)
     return JSONResponse(status_code=201, content=new_task)
+
+
+@app.put("/tasks/{task_id}")
+async def update_task(task_id: int, request: Request):
+    target_task = None
+    for task in tasks:
+        if task["id"] == task_id:
+            target_task = task
+            break
+
+    if not target_task:
+        return JSONResponse(
+            status_code=404,
+            content={"error": f"Task {task_id} not found"}
+        )
+
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+
+    if not body or not isinstance(body, dict):
+        return JSONResponse(
+            status_code=400,
+            content={"error": "Request body cannot be empty"}
+        )
+
+    title = body.get("title")
+    done = body.get("done")
+
+    if title is None and done is None:
+        return JSONResponse(
+            status_code=400,
+            content={"error": "Must provide 'title' or 'done' to update"}
+        )
+
+    if title is not None:
+        if not isinstance(title, str) or not title.strip():
+            return JSONResponse(
+                status_code=400,
+                content={"error": "Title cannot be empty"}
+            )
+        target_task["title"] = title.strip()
+
+    if done is not None:
+        if not isinstance(done, bool):
+            return JSONResponse(
+                status_code=400,
+                content={"error": "Field 'done' must be a boolean"}
+            )
+        target_task["done"] = done
+
+    return target_task
+
+
+@app.delete("/tasks/{task_id}")
+def delete_task(task_id: int):
+    global tasks
+    for index, task in enumerate(tasks):
+        if task["id"] == task_id:
+            tasks.pop(index)
+            return Response(status_code=204)
+
+    return JSONResponse(
+        status_code=404,
+        content={"error": f"Task {task_id} not found"}
+    )
