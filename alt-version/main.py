@@ -2,7 +2,7 @@ from typing import List, Optional
 from fastapi import FastAPI, HTTPException, status
 from pydantic import BaseModel
 
-app = FastAPI(title="AI Task API")
+app = FastAPI(title="Task API Alternative")
 
 
 class Task(BaseModel):
@@ -23,13 +23,13 @@ class TaskUpdate(BaseModel):
 tasks_db: List[Task] = [
     Task(id=1, title="Buy groceries", done=False),
     Task(id=2, title="Read a book", done=True),
-    Task(id=3, title="Clean the room", done=False),
+    Task(id=3, title="Clean the room", display_name="Clean the room", done=False),
 ]
 
 
 @app.get("/")
 def read_root():
-    return {"message": "Welcome to AI Task API"}
+    return {"message": "Welcome to Task API"}
 
 
 @app.get("/health")

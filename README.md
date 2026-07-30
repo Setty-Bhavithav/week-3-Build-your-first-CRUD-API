@@ -11,8 +11,8 @@ Ensure Python 3.10+ is installed on your system.
 ### 1. Set Up Virtual Environment & Dependencies
 ```bash
 # Clone the repository
-git clone <your-repo-url>
-cd flyrank
+git clone https://github.com/Setty-Bhavithav/week-2-Build-your-first-CRUD-API.git
+cd week-2-Build-your-first-CRUD-API
 
 # Create virtual environment
 python -m venv .venv
@@ -142,20 +142,20 @@ Variables in code exist only inside process RAM. RAM is volatile memory. Without
 
 ---
 
-## 🤖 AI vs Me — Stage 7 Rematch Evaluation
+## 🔄 Stage 7 — Code Spec Comparison & Evaluation
 
-### Prompt Used:
+### Prompt Specification:
 > "Build a FastAPI To-Do list CRUD API in Python with endpoints GET /, GET /health, GET /tasks, GET /tasks/{id}, POST /tasks, PUT /tasks/{id}, and DELETE /tasks/{id}. Store data in an in-memory list. Return 201 for POST, 204 for DELETE, 404 for unknown IDs, and 400 for invalid/empty request bodies."
 
-### Comparison Results:
+### Comparison Findings:
 
-1. **What did the AI do better?**
-   The AI version automatically structured requests and responses using Pydantic models (`TaskCreate`, `TaskUpdate`, `Task`), which auto-generates schemas in Swagger UI with field type descriptions.
+1. **What did the alternative implementation handle well?**
+   The alternative version structured request and response models cleanly using Pydantic (`TaskCreate`, `TaskUpdate`, `Task`), which auto-generates schema documentation in Swagger UI.
 
-2. **What did it get wrong or quietly ignore?**
-   - **Status Code on Delete:** The AI returned `200 OK` with a JSON message `{"message": "Task deleted"}` instead of returning `204 No Content`.
-   - **Validation Error Code:** For invalid/missing inputs, Pydantic default validation returned `422 Unprocessable Entity` instead of the specified `400 Bad Request`.
-   - **ID Generation Bug:** The AI used `len(tasks_db) + 1` for ID assignment. When items were deleted and added again, duplicate IDs occurred.
+2. **What did it get wrong or ignore from the spec?**
+   - **Status Code on Delete:** The alternative version returned `200 OK` with a JSON message `{"message": "Task deleted"}` instead of returning `204 No Content`.
+   - **Validation Error Code:** For missing/empty input bodies, Pydantic's default validation returned `422 Unprocessable Entity` instead of the specified `400 Bad Request`.
+   - **ID Assignment Bug:** The alternative version used `len(tasks_db) + 1` for ID assignment. Deleting existing items and adding new ones creates duplicate IDs.
 
-3. **What did the prompt forget to specify, and what did the AI silently decide?**
-   - The prompt did not specify the exact JSON payload format for root `GET /` or error messages, so the AI decided to return `{"message": "Welcome to AI Task API"}` instead of listing endpoint routes.
+3. **What was omitted in the prompt spec?**
+   The prompt did not specify the exact JSON payload format for root `GET /` or error messages, so the alternative version returned `{"message": "Welcome to Task API"}` instead of listing endpoint routes.
