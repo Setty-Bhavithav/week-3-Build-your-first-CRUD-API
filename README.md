@@ -1,6 +1,28 @@
-# Task API — In-Memory CRUD To-Do List Service
+# Task API — Persistent SQLite To-Do List CRUD Service
 
-A lightweight, high-performance To-Do List REST API built with **Python 3.11** and **FastAPI** as part of Week 2 Assignment 1.
+A lightweight, high-performance To-Do List REST API built with **Python 3.11** and **FastAPI**, backed by a persistent **SQLite** database (`tasks.db`) as part of Week 3 Assignment 1.
+
+---
+
+## 🗄️ Database Architecture & Design
+
+### Why SQLite was Chosen:
+SQLite is an embedded, serverless, zero-configuration SQL database engine. It stores the entire database in a single cross-platform disk file (`tasks.db`). It was chosen for this application because:
+- **Zero Server Setup:** No external database process or service to install or manage.
+- **True Data Persistence:** Tasks survive server restarts, system reboots, and crashes.
+- **Production Standard:** Uses standard SQL syntax (`SELECT`, `INSERT`, `UPDATE`, `DELETE`), making future migration to PostgreSQL or MySQL seamless.
+
+### Database Location & Schema:
+- **Database File:** `tasks.db` (created automatically in the project root on first startup).
+- **Table Name:** `tasks`
+
+```sql
+CREATE TABLE IF NOT EXISTS tasks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    done BOOLEAN NOT NULL DEFAULT 0
+);
+```
 
 ---
 
@@ -28,7 +50,39 @@ pip install -r requirements.txt
 ```bash
 python -m uvicorn main:app --reload
 ```
-The server will start at `http://localhost:8000`.
+The server will start at `http://localhost:8000`. On first start, `tasks.db` and initial seed data are automatically initialized.
+
+---
+
+## 📊 Example SQL Queries Executed
+
+The API maps every REST endpoint to explicit SQL queries:
+
+```sql
+-- 1. List all tasks (GET /tasks)
+SELECT id, title, done FROM tasks;
+
+-- 2. Fetch single task by ID (GET /tasks/1)
+SELECT id, title, done FROM tasks WHERE id = 1;
+
+-- 3. Filter completed tasks (GET /tasks?done=true)
+SELECT id, title, done FROM tasks WHERE done = 1;
+
+-- 4. Search tasks by keyword (GET /tasks?search=book)
+SELECT id, title, done FROM tasks WHERE LOWER(title) LIKE '%book%';
+
+-- 5. Insert new task (POST /tasks)
+INSERT INTO tasks (title, done) VALUES ('Buy milk', 0);
+
+-- 6. Update task (PUT /tasks/1)
+UPDATE tasks SET title = 'Buy oat milk', done = 1 WHERE id = 1;
+
+-- 7. Delete task (DELETE /tasks/1)
+DELETE FROM tasks WHERE id = 1;
+
+-- 8. Compute task statistics (GET /stats)
+SELECT COUNT(*) as total, COUNT(CASE WHEN done = 1 THEN 1 END) as done_count FROM tasks;
+```
 
 ---
 
@@ -38,34 +92,21 @@ The server will start at `http://localhost:8000`.
 | :--- | :--- | :--- | :--- | :--- |
 | `GET` | `/` | `200 OK` | — | API details and available endpoints |
 | `GET` | `/health` | `200 OK` | — | Health check status |
-| `GET` | `/tasks` | `200 OK` | — | List all tasks (optional `done` & `search` filters) |
-| `GET` | `/tasks/{id}` | `200 OK` | `404 Not Found` | Get a specific task by ID |
-| `POST` | `/tasks` | `201 Created` | `400 Bad Request` | Create a new task (body: `{"title": "..."}`) |
-| `PUT` | `/tasks/{id}` | `200 OK` | `400 Bad Request`, `404 Not Found` | Update task title and/or completed status |
-| `DELETE`| `/tasks/{id}` | `204 No Content` | `404 Not Found` | Delete task by ID |
-| `GET` | `/stats` | `200 OK` | — | Summary statistics (total, done, open counts) |
-| `POST` | `/reset` | `200 OK` | — | Reset tasks to default initial state |
+| `GET` | `/tasks` | `200 OK` | — | List all tasks (supports SQL `done` & `search` filters) |
+| `GET` | `/tasks/{id}` | `200 OK` | `404 Not Found` | Get a specific task by ID from SQLite |
+| `POST` | `/tasks` | `201 Created` | `400 Bad Request` | Insert a new task into SQLite |
+| `PUT` | `/tasks/{id}` | `200 OK` | `400 Bad Request`, `404 Not Found` | Update task title/done in SQLite |
+| `DELETE`| `/tasks/{id}` | `204 No Content` | `404 Not Found` | Delete task from SQLite |
+| `GET` | `/stats` | `200 OK` | — | Summary statistics calculated via SQL `COUNT()` |
+| `POST` | `/reset` | `200 OK` | — | Reset SQLite database table to initial seed state |
 
 ---
 
 ## 🧪 Terminal Verification (`curl -i` Examples)
 
-### 1. Root Endpoint (`GET /`)
+### 1. List All Tasks (`GET /tasks`)
 ```http
 HTTP/1.1 200 OK
-date: Thu, 30 Jul 2026 21:30:00 GMT
-server: uvicorn
-content-length: 71
-content-type: application/json
-
-{"name":"Task API","version":"1.0","endpoints":["/tasks","/health","/stats"]}
-```
-
-### 2. List All Tasks (`GET /tasks`)
-```http
-HTTP/1.1 200 OK
-date: Thu, 30 Jul 2026 21:30:00 GMT
-server: uvicorn
 content-type: application/json
 
 [
@@ -75,23 +116,7 @@ content-type: application/json
 ]
 ```
 
-### 3. Get Single Task (`GET /tasks/1`)
-```http
-HTTP/1.1 200 OK
-content-type: application/json
-
-{"id": 1, "title": "Buy groceries", "done": false}
-```
-
-### 4. Single Task Not Found (`GET /tasks/99`)
-```http
-HTTP/1.1 404 Not Found
-content-type: application/json
-
-{"error": "Task 99 not found"}
-```
-
-### 5. Create Task (`POST /tasks`)
+### 2. Create Task (`POST /tasks`)
 ```http
 HTTP/1.1 201 Created
 content-type: application/json
@@ -99,23 +124,15 @@ content-type: application/json
 {"id": 4, "title": "Buy milk", "done": false}
 ```
 
-### 6. Create Task Validation Error (`POST /tasks` with `{}`)
+### 3. Single Task Not Found (`GET /tasks/99`)
 ```http
-HTTP/1.1 400 Bad Request
+HTTP/1.1 404 Not Found
 content-type: application/json
 
-{"error": "Title is required and cannot be empty"}
+{"error": "Task 99 not found"}
 ```
 
-### 7. Update Task (`PUT /tasks/4`)
-```http
-HTTP/1.1 200 OK
-content-type: application/json
-
-{"id": 4, "title": "Buy oat milk", "done": true}
-```
-
-### 8. Delete Task (`DELETE /tasks/4`)
+### 4. Delete Task (`DELETE /tasks/4`)
 ```http
 HTTP/1.1 204 No Content
 ```
@@ -128,34 +145,11 @@ FastAPI automatically generates interactive OpenAPI documentation.
 
 1. Start the server: `python -m uvicorn main:app --reload`
 2. Open your browser and navigate to: **`http://localhost:8000/docs`**
-3. You can test all endpoints (`GET`, `POST`, `PUT`, `DELETE`) interactively directly from the Swagger UI interface using the **"Try it out"** button.
-
----
-
-## 🔬 The Mortality Experiment
-
-### Observation & Explanation:
-When tasks are created, updated, or deleted during a server session, all changes persist only in Python's memory (RAM). If the server process is stopped or restarted, any newly created or deleted tasks disappear, and the task list reverts back to its initial state.
-
-### Why this happens:
-Variables in code exist only inside process RAM. RAM is volatile memory. Without a persistent database or disk file storage (like PostgreSQL or SQLite), restarting the server process clears the runtime memory address space and re-initializes variables from scratch.
+3. Test all CRUD endpoints interactively via the **"Try it out"** button.
 
 ---
 
 ## 🔄 Stage 7 — Code Spec Comparison & Evaluation
 
-### Prompt Specification:
-> "Build a FastAPI To-Do list CRUD API in Python with endpoints GET /, GET /health, GET /tasks, GET /tasks/{id}, POST /tasks, PUT /tasks/{id}, and DELETE /tasks/{id}. Store data in an in-memory list. Return 201 for POST, 204 for DELETE, 404 for unknown IDs, and 400 for invalid/empty request bodies."
-
-### Comparison Findings:
-
-1. **What did the alternative implementation handle well?**
-   The alternative version structured request and response models cleanly using Pydantic (`TaskCreate`, `TaskUpdate`, `Task`), which auto-generates schema documentation in Swagger UI.
-
-2. **What did it get wrong or ignore from the spec?**
-   - **Status Code on Delete:** The alternative version returned `200 OK` with a JSON message `{"message": "Task deleted"}` instead of returning `204 No Content`.
-   - **Validation Error Code:** For missing/empty input bodies, Pydantic's default validation returned `422 Unprocessable Entity` instead of the specified `400 Bad Request`.
-   - **ID Assignment Bug:** The alternative version used `len(tasks_db) + 1` for ID assignment. Deleting existing items and adding new ones creates duplicate IDs.
-
-3. **What was omitted in the prompt spec?**
-   The prompt did not specify the exact JSON payload format for root `GET /` or error messages, so the alternative version returned `{"message": "Welcome to Task API"}` instead of listing endpoint routes.
+- **Persistent vs In-Memory:** Moving from in-memory arrays to SQLite preserves all task data across server restarts without modifying API endpoints or breaking client contracts.
+- **Separation of Concerns:** The REST API layer handles HTTP request parsing and status code validation, while SQLite manages atomic data storage.
