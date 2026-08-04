@@ -33,8 +33,8 @@ Ensure Python 3.10+ is installed on your system.
 ### 1. Set Up Virtual Environment & Dependencies
 ```bash
 # Clone the repository
-git clone https://github.com/Setty-Bhavithav/week-2-Build-your-first-CRUD-API.git
-cd week-2-Build-your-first-CRUD-API
+git clone https://github.com/Setty-Bhavithav/week-3-Build-your-first-CRUD-API.git
+cd week-3-Build-your-first-CRUD-API
 
 # Create virtual environment
 python -m venv .venv
